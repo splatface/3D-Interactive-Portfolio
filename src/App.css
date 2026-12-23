@@ -210,3 +210,22 @@ footer {
     height: 350px;
   }
 }
+
+.back-button {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  z-index: 10;
+  padding: 12px 20px;
+  background: #252A2D;
+  color: #D9DFDF;
+  border: 1px solid #D58B42;
+  cursor: pointer;
+  font-family: "DM Mono", monospace;
+  transition: background 0.2s;
+}
+
+.back-button:hover {
+  background: #D58B42;
+  color: #151719;
+}

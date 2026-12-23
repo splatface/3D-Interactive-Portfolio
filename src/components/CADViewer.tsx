@@ -1,11 +1,134 @@
 
-import { Suspense } from "react";
-import { Canvas } from "@react-three/fiber";
-import {
-  OrbitControls,
-  useGLTF,
-} from "@react-three/drei";
+import { OrbitControls, useGLTF, Billboard } from "@react-three/drei";
+import { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
+import gsap from "gsap";
+import { Canvas, useThree, useFrame } from "@react-three/fiber";
+import { Suspense, useRef, useEffect, useState } from "react";
+
+
+function CameraController({
+  viewMode,
+  controlsRef,
+}: {
+  viewMode: "room" | "table";
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
+}) {
+  const { camera } = useThree(); // declares variable camera to house all Canvas objects (e.g. camera, scene, renderer, etc.)
+
+  const originalPosition = useRef(new THREE.Vector3(10, 8, 12));
+  const originalTarget = useRef(new THREE.Vector3(0, 1, 0));
+
+  useEffect(() => { // after viewmode changes carry out this effect -> dependency array [viewMode]
+    const controls = controlsRef.current;
+    if (!controls) return;
+
+    controls.enabled = false;
+
+    // kills ongoing tweens 
+    gsap.killTweensOf(camera.position);
+    gsap.killTweensOf(controls.target);
+
+    const startPosition = camera.position.clone();
+    const startTarget = controls.target.clone();
+
+    const tableTarget = new THREE.Vector3(-2, 0, -7);
+
+    const angle = 0;
+    const distance = 7;
+    const elevation = THREE.MathUtils.degToRad(45);
+
+    const horizontalDistance = distance * Math.cos(elevation);
+    const verticalDistance = distance * Math.sin(elevation);
+
+    const tablePosition = new THREE.Vector3(
+      tableTarget.x + Math.sin(angle) * horizontalDistance,
+      tableTarget.y + verticalDistance,
+      tableTarget.z + Math.cos(angle) * horizontalDistance
+    );
+
+
+    // if viewMode is table, set endPosition to new Vector3(-2, 7, -7), else set it to originalPosition.current.clone()
+    const endPosition =
+      viewMode === "table"
+        ? tablePosition
+        : originalPosition.current.clone();
+
+    const endTarget =
+      viewMode === "table"
+        ? tableTarget
+        : originalTarget.current.clone();
+  
+    const progress = { value: 0 };
+
+    const timeline = gsap.timeline({ // generates new timeline
+      onComplete: () => { // callback function, when timeline is complete (finishes playing fully), runs this code
+        controls.enabled = true; // allows user to move camera after timeline finishes playing (the animation to move to the table view)
+        controls.update();
+      },
+    });
+
+    // timeline running stuff
+    timeline.to(progress, {
+      value: 1,
+      duration: 2.5,
+      ease: "power3.inOut",
+
+      // new camera position btwn start and end pos with progress measured using progress.value 
+      onUpdate: () => {
+      camera.position.lerpVectors( 
+        startPosition,
+        endPosition,
+        progress.value
+      );
+
+      // fixes where the camera looks at
+      controls.target.lerpVectors( 
+        startTarget,
+        endTarget,
+        progress.value
+      );
+
+      camera.lookAt(controls.target);
+    },
+    });
+
+    // cleanup function to kill timeline when component unmounts or viewMode changes
+    return () => {
+      timeline.kill();
+    };
+  }, [viewMode]);
+
+
+  // runs every frame, restricts how far the user can pan
+  useFrame(() => {
+    const controls = controlsRef.current;
+
+    if (!controls || viewMode !== "table" || !controls.enabled) return;
+
+    // allowed values
+    const minX = -3.5;
+    const maxX = -0.5;
+    const minZ = -8.5;
+    const maxZ = -5.5;
+
+    // limits for allowed panning
+    const x = THREE.MathUtils.clamp(controls.target.x, minX, maxX);
+    const z = THREE.MathUtils.clamp(controls.target.z, minZ, maxZ);
+
+    // for repositioning when outside the allowed values; how much it needs to change
+    const dx = x - controls.target.x; 
+    const dz = z - controls.target.z;
+
+    camera.position.x += dx;
+    camera.position.z += dz;
+
+    controls.target.x = x;
+    controls.target.z = z;
+  });
+
+  return null;
+}
 
 function Environment() {
   const { scene } = useGLTF("/models/environment.glb");
@@ -22,14 +145,27 @@ function Environment() {
         roughness: 0.7,
       });
     }
+    else if (name.includes("circle")) {
+      object.material = new THREE.MeshStandardMaterial({
+        color: "#ff5151",
+        metalness: 0.3,
+        roughness: 0.7,
+      });
+    }
   })
 
   return <primitive object={scene} />;
 }
 
 export default function CADViewer() {
+  const [viewMode, setViewMode] =
+    useState<"room" | "table">("room");
+
+  const controlsRef = useRef<OrbitControlsImpl>(null);
+
   return (
     <div className="cad-viewer">
+
       <Canvas
         camera={{
           position: [10, 8, 12],
@@ -37,8 +173,6 @@ export default function CADViewer() {
           near: 0.1,
           far: 1000,
         }}
-        dpr={[1, 2]}
-        gl={{ alpha: true, antialias: true }}
       >
         <ambientLight intensity={1.5} />
 
@@ -49,27 +183,64 @@ export default function CADViewer() {
 
         <Suspense fallback={null}>
           <Environment />
+
+          {viewMode === "room" && (
+            <TableHotspot
+              onEnter={() => setViewMode("table")}
+            />
+          )}
         </Suspense>
 
         <OrbitControls
+          ref={controlsRef}
           makeDefault
-          target={[4, 2, 0]} // point the camera moves around
-
-          enableRotate
-          enableZoom
-          enablePan={false} // can't move around the room
-
+          target={[0, 1, 0]}
+          enablePan={true}
+          enableZoom={true}
+          enableRotate={viewMode === "room"}
           enableDamping
           dampingFactor={0.08}
+          minDistance={viewMode === "table" ? 4 : 2}
+          maxDistance={viewMode === "table" ? 9 : 50}
+          minPolarAngle={viewMode === "table" ? Math.PI / 4 : 0.2}
+          maxPolarAngle={viewMode === "table" ? Math.PI / 4 : Math.PI * 0.85}
+        />
 
-          // zoom limits
-          minDistance={2}
-          maxDistance={10}
-
-          minPolarAngle={0.2}
-          maxPolarAngle={Math.PI*0.8}
+        <CameraController
+          viewMode={viewMode}
+          controlsRef={controlsRef}
         />
       </Canvas>
+
+      {viewMode === "table" && (
+        <button
+          className="back-button"
+          onClick={() => setViewMode("room")}
+        >
+          ← Back to Room
+        </button>
+      )}
+
     </div>
+  );
+}
+
+function TableHotspot({
+  onEnter,
+}: {
+  onEnter: () => void;
+}) {
+  return (
+    <Billboard position={[-2, 1, -7]}>
+      <mesh onClick={onEnter}>
+        <circleGeometry args={[0.25, 64]} />
+        <meshBasicMaterial
+          color="#D58B42"
+          transparent
+          opacity={0.9}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    </Billboard>
   );
 }
