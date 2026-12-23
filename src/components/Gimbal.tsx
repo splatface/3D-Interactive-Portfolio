@@ -17,14 +17,42 @@ export default function GimbalModel({
     const isDragging = useRef(false);
     const previousPointer = useRef({ x: 0, y: 0 });
     const pivotRef = useRef<THREE.Group>(null);
-    const pivotPoint = new THREE.Vector3(-2.7, 0, -6);
+    const pivotPoint = new THREE.Vector3(-2.7, -1, -5.5);
+    const originalRotation = useRef<THREE.Euler | null>(null);
 
-    // for gimbal rotation around the pivotPoint
     useEffect(() => {
-        if (!pivotRef.current) return;
+        const handlePointerMove = (e: PointerEvent) => {
+            if (!isDragging.current || viewMode !== "gimbal") return;
 
-        pivotRef.current.position.copy(pivotPoint);
-    }, [scene]);
+            const deltaX = e.clientX - previousPointer.current.x;
+            const deltaY = e.clientY - previousPointer.current.y;
+
+            if (pivotRef.current) {
+                pivotRef.current.rotation.y += deltaX * 0.01;
+                pivotRef.current.rotation.x += deltaY * 0.01;
+            }
+
+            previousPointer.current = {
+                x: e.clientX,
+                y: e.clientY,
+            };
+        };
+
+        const handlePointerUp = () => {
+            isDragging.current = false;
+            gl.domElement.style.cursor = "auto";
+        };
+
+        window.addEventListener("pointermove", handlePointerMove);
+        window.addEventListener("pointerup", handlePointerUp);
+        window.addEventListener("pointercancel", handlePointerUp);
+
+        return () => {
+            window.removeEventListener("pointermove", handlePointerMove);
+            window.removeEventListener("pointerup", handlePointerUp);
+            window.removeEventListener("pointercancel", handlePointerUp);
+        };
+    }, [viewMode, gl]);
 
     // Change the materials of the gimbal components, when scene changes
     useEffect(() => {
@@ -69,35 +97,54 @@ export default function GimbalModel({
 
     // when viewmode changes
     useEffect(() => {
-        const gimbal = gimbalRef.current;
-        if (!gimbal) return;
+    const gimbal = gimbalRef.current;
+    const pivot = pivotRef.current;
 
-        // Remember the initial position only once
-        if (originalPosition.current === null) {
+    if (!gimbal || !pivot) return;
+
+    // Remember the initial position and rotation
+    if (originalPosition.current === null) {
         originalPosition.current = gimbal.position.clone();
-        }
+    }
 
-        // Don't animate while in room view
-        if (viewMode === "room") return;
+    if (originalRotation.current === null) {
+        originalRotation.current = pivot.rotation.clone();
+    }
 
-        // Stop any previous animation
-        gsap.killTweensOf(gimbal.position);
+    // Stop previous animations
+    gsap.killTweensOf(gimbal.position);
+    gsap.killTweensOf(pivot.rotation);
 
-        // Move up and towards the camera in gimbal view
-        const targetPosition =
+    // If exiting gimbal view, reset rotation
+    if (viewMode !== "gimbal") {
+        isDragging.current = false;
+
+        gsap.to(pivot.rotation, {
+            x: originalRotation.current.x,
+            y: originalRotation.current.y,
+            z: originalRotation.current.z,
+            duration: 1,
+            ease: "power3.inOut",
+        });
+    }
+
+    if (viewMode === "room") return;
+
+    // Animate gimbal position
+    const targetPosition =
         viewMode === "gimbal"
-            ? originalPosition.current.clone().add(new THREE.Vector3(0,2,0))
+            ? originalPosition.current.clone().add(new THREE.Vector3(0, 2, 0))
             : originalPosition.current.clone();
 
-        gsap.to(gimbal.position, {
+    gsap.to(gimbal.position, {
         x: targetPosition.x,
         y: targetPosition.y,
         z: targetPosition.z,
         duration: 2,
         ease: "power3.inOut",
-        });
-    }, [viewMode]);
+    });
 
+}, [viewMode]);
 
     return (
         <group
@@ -106,6 +153,7 @@ export default function GimbalModel({
                 if (viewMode !== "gimbal") return;
 
                 e.stopPropagation();
+
                 isDragging.current = true;
 
                 previousPointer.current = {
@@ -115,29 +163,7 @@ export default function GimbalModel({
 
                 gl.domElement.style.cursor = "grabbing";
             }}
-            onPointerUp={(e) => {
-                e.stopPropagation();
-                isDragging.current = false;
-                gl.domElement.style.cursor = "auto";
-            }}
-            onPointerMove={(e) => {
-                if (!isDragging.current || viewMode !== "gimbal") return;
-
-                e.stopPropagation();
-
-                const deltaX = e.clientX - previousPointer.current.x;
-                const deltaY = e.clientY - previousPointer.current.y;
-
-                pivotRef.current!.rotation.y += deltaX * 0.01;
-                pivotRef.current!.rotation.x += deltaY * 0.01;
-
-                previousPointer.current = {
-                    x: e.clientX,
-                    y: e.clientY,
-                };
-            }}
         >
-            {/* Rotation pivot */}
             <group ref={pivotRef} position={pivotPoint}>
                 <primitive
                     object={scene}
