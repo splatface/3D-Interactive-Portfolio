@@ -16,10 +16,16 @@ export default function GimbalModel({
     const { gl } = useThree();
     const isDragging = useRef(false);
     const previousPointer = useRef({ x: 0, y: 0 });
+
+    // rotational motion
     const pivotRef = useRef<THREE.Group>(null);
     const pivotPoint = new THREE.Vector3(-2.7, -1, -5.5);
+    
+    // for bringing the gimbal back to its original position when exiting view
     const originalRotation = useRef<THREE.Euler | null>(null);
-
+    const originalPosition = useRef<THREE.Vector3 | null>(null);
+    
+    // when viewmode or gl changes, will start tracking pointer mouse movements
     useEffect(() => {
         const handlePointerMove = (e: PointerEvent) => {
             if (!isDragging.current || viewMode !== "gimbal") return;
@@ -91,9 +97,6 @@ export default function GimbalModel({
         }
         });
     }, [scene]);
-
-        // Stores the group's starting position
-    const originalPosition = useRef<THREE.Vector3 | null>(null);
 
     // when viewmode changes
     useEffect(() => {
