@@ -5,13 +5,15 @@ import * as THREE from "three";
 import gsap from "gsap";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { Suspense, useRef, useEffect, useState } from "react";
+import GimbalModel from "./Gimbal";
 
-
+//#region Camera Controller
+// controls the camera
 function CameraController({
   viewMode,
   controlsRef,
 }: {
-  viewMode: "room" | "table";
+  viewMode: "room" | "table" | "gimbal";
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
 }) {
   const { camera } = useThree(); // declares variable camera to house all Canvas objects (e.g. camera, scene, renderer, etc.)
@@ -32,6 +34,7 @@ function CameraController({
     const startPosition = camera.position.clone();
     const startTarget = controls.target.clone();
 
+    // table calculations
     const tableTarget = new THREE.Vector3(-2, 0, -7);
 
     const angle = 0;
@@ -47,17 +50,24 @@ function CameraController({
       tableTarget.z + Math.cos(angle) * horizontalDistance
     );
 
+    // camera positions for gimbal
+    const gimbalTarget = new THREE.Vector3(-2, 1, -7);
+    const gimbalPosition = new THREE.Vector3(-2, 4, -2);
 
-    // if viewMode is table, set endPosition to new Vector3(-2, 7, -7), else set it to originalPosition.current.clone()
+    // if viewMode is table set to tablePosition, else set to gimbal, and if not gimbalPosition then set to the original
     const endPosition =
       viewMode === "table"
         ? tablePosition
-        : originalPosition.current.clone();
+        : viewMode === "gimbal"
+          ? gimbalPosition
+          : originalPosition.current.clone();
 
     const endTarget =
       viewMode === "table"
         ? tableTarget
-        : originalTarget.current.clone();
+        : viewMode === "gimbal"
+          ? gimbalTarget
+          : originalTarget.current.clone();
   
     const progress = { value: 0 };
 
@@ -104,7 +114,7 @@ function CameraController({
   useFrame(() => {
     const controls = controlsRef.current;
 
-    if (!controls || viewMode !== "table" || !controls.enabled) return;
+    if (!controls || (viewMode !== "table" && viewMode !== "gimbal") || !controls.enabled) return;
 
     // allowed values
     const minX = -3.5;
@@ -129,6 +139,7 @@ function CameraController({
 
   return null;
 }
+//#endregion
 
 function Environment() {
   const { scene } = useGLTF("/models/environment.glb");
@@ -138,6 +149,7 @@ function Environment() {
 
     const name = object.name.toLowerCase();
 
+    //#region Colouring Environment
     if (name.includes("floor") || name.includes("wall") || name.includes("ceiling")) {
       object.material = new THREE.MeshStandardMaterial({
         color: "#555555",
@@ -152,14 +164,19 @@ function Environment() {
         roughness: 0.7,
       });
     }
+
+    //#endregion
+
   })
 
   return <primitive object={scene} />;
 }
 
+
+//#region CADViewer
 export default function CADViewer() {
   const [viewMode, setViewMode] =
-    useState<"room" | "table">("room");
+    useState<"room" | "table" | "gimbal">("room");
 
   const controlsRef = useRef<OrbitControlsImpl>(null);
 
@@ -183,10 +200,17 @@ export default function CADViewer() {
 
         <Suspense fallback={null}>
           <Environment />
+          <GimbalModel viewMode={viewMode} />
 
           {viewMode === "room" && (
             <TableHotspot
               onEnter={() => setViewMode("table")}
+            />
+          )}
+
+          {viewMode === "table" && (
+            <GimbalHotspot
+              onEnter={() => setViewMode("gimbal")}
             />
           )}
         </Suspense>
@@ -212,19 +236,23 @@ export default function CADViewer() {
         />
       </Canvas>
 
-      {viewMode === "table" && (
+      {viewMode !== "room" && (
         <button
           className="back-button"
-          onClick={() => setViewMode("room")}
+          onClick={() =>
+            setViewMode(viewMode === "gimbal" ? "table" : "room")
+          }
         >
-          ← Back to Room
+          ← Back to {viewMode === "gimbal" ? "Table" : "Room"}
         </button>
       )}
 
     </div>
   );
 }
+//#endregion
 
+// makes the circle click hotspot for the user to click on to enter the table view
 function TableHotspot({
   onEnter,
 }: {
@@ -241,6 +269,32 @@ function TableHotspot({
           side={THREE.DoubleSide}
         />
       </mesh>
+    </Billboard>
+  );
+}
+
+function GimbalHotspot({ onEnter }: { onEnter: () => void }) {
+  return (
+    <Billboard position={[-2.7, 0, -6]}>
+      <group onClick={onEnter}>
+        {/* Black outline */}
+        <mesh>
+          <circleGeometry args={[0.15, 64]} />
+          <meshBasicMaterial
+            color="white"
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+
+        {/* White fill */}
+        <mesh position={[0, 0, 0.001]}>
+          <circleGeometry args={[0.13, 64]} />
+          <meshBasicMaterial
+            color="black"
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      </group>
     </Billboard>
   );
 }
