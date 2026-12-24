@@ -1,6 +1,6 @@
 
 import { useGLTF } from "@react-three/drei";
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import gsap from "gsap";
 import { useThree } from "@react-three/fiber";
@@ -11,7 +11,17 @@ export default function GimbalModel({
     viewMode: "room" | "table" | "gimbal";
 }) {
     const { scene } = useGLTF("/models/gimbal.glb");
+    const gimbalScene = useMemo(
+        () => scene.clone(true),
+        [scene]
+    );
     const gimbalRef = useRef<THREE.Group>(null);
+
+    // calculating the center of the gimbal
+    const boundingBox = new THREE.Box3().setFromObject(gimbalScene);
+    const center = boundingBox.getCenter(new THREE.Vector3());
+    gimbalScene.updateMatrixWorld(true);
+    const localCenter = gimbalScene.worldToLocal(center.clone());
 
     const { gl } = useThree();
     const isDragging = useRef(false);
@@ -19,12 +29,11 @@ export default function GimbalModel({
 
     // rotational motion
     const pivotRef = useRef<THREE.Group>(null);
-    const pivotPoint = new THREE.Vector3(-2.7, -1, -5.5);
     
     // for bringing the gimbal back to its original position when exiting view
     const originalRotation = useRef<THREE.Euler | null>(null);
     const originalPosition = useRef<THREE.Vector3 | null>(null);
-    
+
     // when viewmode or gl changes, will start tracking pointer mouse movements
     useEffect(() => {
         const handlePointerMove = (e: PointerEvent) => {
@@ -62,7 +71,7 @@ export default function GimbalModel({
 
     // Change the materials of the gimbal components, when scene changes
     useEffect(() => {
-        scene.traverse((object) => {
+        gimbalScene.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return;
 
         const name = object.name.toLowerCase();
@@ -96,58 +105,58 @@ export default function GimbalModel({
             });
         }
         });
-    }, [scene]);
+    }, [gimbalScene]);
 
     // when viewmode changes
     useEffect(() => {
-    const gimbal = gimbalRef.current;
-    const pivot = pivotRef.current;
+        const gimbal = gimbalRef.current;
+        const pivot = pivotRef.current;
 
-    if (!gimbal || !pivot) return;
+        if (!gimbal || !pivot) return;
 
-    // Remember the initial position and rotation
-    if (originalPosition.current === null) {
-        originalPosition.current = gimbal.position.clone();
-    }
+        // Remember the initial position and rotation
+        if (originalPosition.current === null) {
+            originalPosition.current = gimbal.position.clone();
+        }
 
-    if (originalRotation.current === null) {
-        originalRotation.current = pivot.rotation.clone();
-    }
+        if (originalRotation.current === null) {
+            originalRotation.current = pivot.rotation.clone();
+        }
 
-    // Stop previous animations
-    gsap.killTweensOf(gimbal.position);
-    gsap.killTweensOf(pivot.rotation);
+        // Stop previous animations
+        gsap.killTweensOf(gimbal.position);
+        gsap.killTweensOf(pivot.rotation);
 
-    // If exiting gimbal view, reset rotation
-    if (viewMode !== "gimbal") {
-        isDragging.current = false;
+        // If exiting gimbal view, reset rotation
+        if (viewMode !== "gimbal") {
+            isDragging.current = false;
 
-        gsap.to(pivot.rotation, {
-            x: originalRotation.current.x,
-            y: originalRotation.current.y,
-            z: originalRotation.current.z,
-            duration: 1,
+            gsap.to(pivot.rotation, {
+                x: originalRotation.current.x,
+                y: originalRotation.current.y,
+                z: originalRotation.current.z,
+                duration: 1,
+                ease: "power3.inOut",
+            });
+        }
+
+        if (viewMode === "room") return;
+
+        // Animate gimbal position
+        const targetPosition =
+            viewMode === "gimbal"
+                ? originalPosition.current.clone().add(new THREE.Vector3(0, 2, 0))
+                : originalPosition.current.clone();
+
+        gsap.to(gimbal.position, {
+            x: targetPosition.x,
+            y: targetPosition.y,
+            z: targetPosition.z,
+            duration: 2,
             ease: "power3.inOut",
         });
-    }
 
-    if (viewMode === "room") return;
-
-    // Animate gimbal position
-    const targetPosition =
-        viewMode === "gimbal"
-            ? originalPosition.current.clone().add(new THREE.Vector3(0, 2, 0))
-            : originalPosition.current.clone();
-
-    gsap.to(gimbal.position, {
-        x: targetPosition.x,
-        y: targetPosition.y,
-        z: targetPosition.z,
-        duration: 2,
-        ease: "power3.inOut",
-    });
-
-}, [viewMode]);
+    }, [viewMode]);
 
     return (
         <group
@@ -167,13 +176,13 @@ export default function GimbalModel({
                 gl.domElement.style.cursor = "grabbing";
             }}
         >
-            <group ref={pivotRef} position={pivotPoint}>
+            <group ref={pivotRef} position={localCenter}>
                 <primitive
-                    object={scene}
+                    object={gimbalScene}
                     position={[
-                        -pivotPoint.x,
-                        -pivotPoint.y,
-                        -pivotPoint.z,
+                        -localCenter.x,
+                        -localCenter.y,
+                        -localCenter.z,
                     ]}
                 />
             </group>

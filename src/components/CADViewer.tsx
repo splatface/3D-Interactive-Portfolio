@@ -6,6 +6,7 @@ import gsap from "gsap";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { Suspense, useRef, useEffect, useState } from "react";
 import GimbalModel from "./Gimbal";
+import GimbalAnimation from "./GimbalAnimation";
 
 //#region Camera Controller
 // controls the camera
@@ -51,8 +52,8 @@ function CameraController({
     );
 
     // camera positions for gimbal
-    const gimbalTarget = new THREE.Vector3(-2, 1, -7);
-    const gimbalPosition = new THREE.Vector3(-2, 4, -2);
+    const gimbalTarget = new THREE.Vector3(-2.5, 1, -7);
+    const gimbalPosition = new THREE.Vector3(-2.5, 4, -2);
 
     // if viewMode is table set to tablePosition, else set to gimbal, and if not gimbalPosition then set to the original
     const endPosition =
@@ -141,6 +142,7 @@ function CameraController({
 }
 //#endregion
 
+//#region Colouring Environment
 function Environment() {
   const { scene } = useGLTF("/models/environment.glb");
 
@@ -149,7 +151,6 @@ function Environment() {
 
     const name = object.name.toLowerCase();
 
-    //#region Colouring Environment
     if (name.includes("floor") || name.includes("wall") || name.includes("ceiling")) {
       object.material = new THREE.MeshStandardMaterial({
         color: "#555555",
@@ -164,13 +165,11 @@ function Environment() {
         roughness: 0.7,
       });
     }
-
-    //#endregion
-
   })
 
   return <primitive object={scene} />;
 }
+//#endregion
 
 
 //#region CADViewer
@@ -247,6 +246,46 @@ export default function CADViewer() {
         </button>
       )}
 
+      {viewMode === "gimbal" && (
+        <>
+        // gimbal information text
+        <div className="gimbal-info">
+          <h2>Thrust Vector Control Gimbal</h2>
+
+          <p>
+            A lightweight gimbal designed to be 3D-printed out of PLA. This gimbal allows for our model rocket to change its thrust direction when used with our self-made flight computer.
+          </p>
+        </div>
+
+        // gimbal auto animation
+        <div className="gimbal-animation-panel">
+          <h2>MECHANISM DEMONSTRATION</h2>
+
+          <div className="animation-window">
+              <Canvas
+                  camera={{
+                      position: [0, 2, 5],
+                      fov: 45,
+                      near: 0.1,
+                      far: 100,
+                  }}
+              >
+                  <ambientLight intensity={1.5} />
+                  <directionalLight
+                      position={[5, 5, 5]}
+                      intensity={2}
+                  />
+
+                  <Suspense fallback={null}>
+                      <GimbalAnimation />
+                  </Suspense>
+              </Canvas>
+          </div>
+
+          <p>Two-axis rotational movement</p>
+      </div>
+      </>
+      )}
     </div>
   );
 }
