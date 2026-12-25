@@ -184,7 +184,7 @@ export default function CADViewer() {
 
       <Canvas
         camera={{
-          position: [10, 8, 12],
+          position: [12, 8, 12],
           fov: 50,
           near: 0.1,
           far: 1000,
@@ -217,16 +217,16 @@ export default function CADViewer() {
         <OrbitControls
           ref={controlsRef}
           makeDefault
-          target={[0, 1, 0]}
+          target={[-5, 3, 2]}
           enablePan={true}
           enableZoom={true}
           enableRotate={viewMode === "room"}
           enableDamping
           dampingFactor={0.08}
           minDistance={viewMode === "table" ? 4 : 2}
-          maxDistance={viewMode === "table" ? 9 : 50}
-          minPolarAngle={viewMode === "table" ? Math.PI / 4 : 0.2}
-          maxPolarAngle={viewMode === "table" ? Math.PI / 4 : Math.PI * 0.85}
+          maxDistance={viewMode === "table" ? 9 : 25}
+          minPolarAngle={viewMode === "table" ? Math.PI / 4 : 1.3}
+          maxPolarAngle={viewMode === "table" ? Math.PI / 4 : 1.5}
         />
 
         <CameraController
@@ -248,7 +248,7 @@ export default function CADViewer() {
 
       {viewMode === "gimbal" && (
         <>
-        // gimbal information text
+        {/*gimbal information text*/}
         <div className="gimbal-info">
           <h2>Thrust Vector Control Gimbal</h2>
 
@@ -257,22 +257,22 @@ export default function CADViewer() {
           </p>
         </div>
 
-        // gimbal auto animation
+        {/*gimbal animation*/}
         <div className="gimbal-animation-panel">
           <h2>MECHANISM DEMONSTRATION</h2>
 
           <div className="animation-window">
               <Canvas
                   camera={{
-                      position: [0, 2, 5],
-                      fov: 45,
-                      near: 0.1,
-                      far: 100,
+                    position: [2, 9, 4],
+                    fov: 20,
+                    near: 0.1,
+                    far: 100,
                   }}
               >
                   <ambientLight intensity={1.5} />
                   <directionalLight
-                      position={[5, 5, 5]}
+                      position={[4,1,2]}
                       intensity={2}
                   />
 
