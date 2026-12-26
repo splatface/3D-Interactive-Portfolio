@@ -1,4 +1,3 @@
-
 import { OrbitControls, useGLTF, Billboard } from "@react-three/drei";
 import { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
