@@ -19,7 +19,7 @@ export default function VEX()
 
             <section className="vexLayout">
                 <div className="vexRobot">
-                    <ShowRobot filename="RV1_DT" zoom={true}/>
+                    <ShowRobot filename="RV1_DT_optimized" zoom={true}/>
                 </div>
 
                 <div className="vexInfo">
@@ -60,7 +60,7 @@ export default function VEX()
 
             <section className="vexLayout">
                 <div className="vexRobot">
-                    <ShowRobot filename="RV1" zoom={false}/>
+                    <ShowRobot filename="RV1_optimized" zoom={false}/>
                 </div>
             </section>
     
